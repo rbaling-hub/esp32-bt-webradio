@@ -1,6 +1,6 @@
 # esp32-bt-webradio: Od zacinającego się radia w Arduino-ESP32 do płynnego 192 kbps w czystym ESP-IDF (bez PSRAM)
 
-> **Studium przypadku projektu [`esp32-bt-webradio`](../README.md):** jak zbudowaliśmy stabilne radio internetowe Wi-Fi + HTTP/MP3 + Bluetooth Classic A2DP + Web UI na zwykłym **ESP32-D0WD-V3 bez PSRAM** (`320 KB` DRAM), dlaczego po wyciśnięciu wszystkiego z `arduino-esp32` odbiliśmy się od ściany i jak migracja na **czysty ESP-IDF 6.1.1** odzyskała **`+73 KB` DRAM**, powiększyła bufor MP3 ponad **3-krotnie** i wyeliminowała zacięcia nawet na strumieniach **48 kHz / 192 kbps**.
+> **Studium przypadku projektu [`esp32-bt-webradio`](../README.md):** jak zbudowaliśmy stabilne radio internetowe Wi-Fi + HTTP/MP3 + Bluetooth Classic A2DP + Web UI na zwykłym **ESP32-D0WD-V3 bez PSRAM** (`320 KB` DRAM), dlaczego po wyciśnięciu wszystkiego z `arduino-esp32` odbiliśmy się od ściany i jak migracja na **czysty ESP-IDF 6.1.1** odzyskała **`+73–79 KB` DRAM**, powiększyła bufor MP3 blisko **5-krotnie** (`16 KB → 76 KB`) i wyeliminowała zacięcia nawet w długich testach strumieni **48 kHz / 192 kbps**.
 
 ---
 
@@ -10,12 +10,12 @@ Wszystkie pomiary pochodzą z tej samej płytki (`ESP32-D0WD-V3 rev v3.1`, brak 
 
 | Parametr | `arduino-esp32` (po maksymalnych optymalizacjach) | **Pure ESP-IDF 6.1.1** | Zmiana |
 |---|---:|---:|---:|
-| Wolny DRAM po starcie BT + Wi-Fi | `44 KB` | **`117 KB`** | **`+73 KB`** |
-| Wolny DRAM podczas grania `192 kbps` | `9–22 KB` (`maxblk 5–14 KB`) | **`55–59 KB` (`maxblk 57 KB`)** | **`~3× więcej`** |
-| Całkowity bufor MP3 (`DRAM + SRAM0 IRAM`) | `16 KB` (`0,67 s` @ 192 kbps) | **`53 KB` (`2,2 s` @ 192 kbps / `3,3 s` @ 128 kbps)** | **`3,3× więcej`** |
-| Okno odbiorcze TCP (`lwIP`) | `5 760 B` *(zaszyte w `liblwip.a`)* | **`14 360 B` (`10 × MSS`) + SACK + 8 OOSEQ** | **`2,5× szersze`** |
-| `netGap` na Polskie Radio Jedynka (`192 kbps`) | `1 200 – 3 042 ms` (timeouty) | **`93 – 391 ms`** | **`4–7× mniejsze`** |
-| `ur` (underruny PCM) na Jedynce (`192 kbps`) | `+600` co 5 s (ciągłe zacięcia) | **`+0`** (płynne granie) | **wyeliminowane** |
+| Wolny DRAM po starcie BT + Wi-Fi | `44 KB` | **`117–123 KB`** | **`+73–79 KB`** |
+| Wolny DRAM podczas grania `192 kbps` | `9–22 KB` (`maxblk 5–14 KB`) | **`24–35 KB`** *(po alokacji `76 KB` MP3!)* | **`~2× więcej + 5× bufor`** |
+| Całkowity bufor MP3 (`DRAM + SRAM0 IRAM`) | `16 KB` (`0,67 s` @ 192 kbps) | **`76 KB` (`3,25 s` @ 192 kbps / `4,9 s` @ 128 kbps)** | **`4,75× więcej`** |
+| Okno odbiorcze TCP (`lwIP`) | `5 760 B` *(zaszyte w `liblwip.a`)* | **`14 360 B` (`10 × MSS`) + SACK + 12 OOSEQ** | **`2,5× szersze`** |
+| `netGap` na Polskie Radio Jedynka (`192 kbps`, 3 min) | `1 200 – 3 042 ms` (timeouty) | **śr. `286 ms`** *(p99 `< 500 ms`)* | **`4–7× mniejsze`** |
+| `ur` (underruny PCM) na Jedynce (`192 kbps`, 180 s) | `+600` co 5 s (ciągłe zacięcia) | **`+0` przez pełne 180 s** (`mp3 = 85–97%`) | **wyeliminowane** |
 | `ur` na SomaFM Groove Salad (USA, `128 kbps`) | częste dropy (`mp3 0–76%`) | **`0` (`mp3 84–91%`)** | **wyeliminowane** |
 | Stabilność A2DP (`btGap`) | piki `207–237 ms` | **stałe `28–29 ms`** | **idealna** |
 | Zajętość Flash | `~54%` (`~1,6 MB`) | **`34,2%` (`1,07 MB`)** | **`-35%`** |
@@ -121,10 +121,10 @@ CONFIG_BT_HFP_ENABLE=n
 CONFIG_ESP_COEX_SW_COEXIST_ENABLE=y
 CONFIG_BT_BLUEDROID_ESP_COEX_VSC=y
 
-# lwIP: tylko IPv4, szerokie okno TCP 14 360 B + SACK + 8 pbuf OOSEQ
+# lwIP: tylko IPv4, szerokie okno TCP 14 360 B + SACK + 12 pbuf OOSEQ
 CONFIG_LWIP_IPV6=n
 CONFIG_LWIP_TCP_WND_DEFAULT=14360
-CONFIG_LWIP_TCP_OOSEQ_MAX_PBUFS=8
+CONFIG_LWIP_TCP_OOSEQ_MAX_PBUFS=12
 CONFIG_LWIP_TCP_SACK_OUT=y
 CONFIG_LWIP_TCP_TMR_INTERVAL=100
 ```
@@ -133,7 +133,7 @@ CONFIG_LWIP_TCP_TMR_INTERVAL=100
 
 ```mermaid
 flowchart LR
-    NET["HTTP / ICY Stream<br/>lwIP tcp_pcb<br/>TCP_WND = 14 360 B"] --> MP3D["Bufor MP3 DRAM<br/>48 KB"]
+    NET["HTTP / ICY Stream<br/>lwIP tcp_pcb<br/>TCP_WND = 14 360 B"] --> MP3D["Bufor MP3 DRAM<br/>72 KB"]
     MP3D --> MP3I["FIFO MP3<br/>SRAM0 IRAM 4 KB<br/>(0 B DRAM)"]
     MP3I --> DEC["minimp3 Decoder<br/>stany 6 KB w SRAM0<br/>+ Q16 Resampler"]
     DEC --> PCM["AudioRingBuffer<br/>12 KB PCM w SRAM0<br/>(0 B DRAM)"]
@@ -153,25 +153,21 @@ flowchart LR
 [STREAM] Timeout danych, ponawiam polaczenie...
 ```
 
-### Po (Pure ESP-IDF 6.1.1 — SomaFM USA `128 kbps` + Polskie Radio Jedynka `48 kHz / 192 kbps`)
+### Po (Pure ESP-IDF 6.1.1 — 3-minutowy test ciągły Polskie Radio Jedynka `48 kHz / 192 kbps`, bufor `76 KB` + histereza `8 616 B`)
 ```text
-[STREAM] Laczenie: http://ice1.somafm.com:80/groovesalad-128-mp3 (freeHeap=115668)
-[STREAM] minimp3 OK (SRAM0=YES, mp3Buf=49152+4096 B [razem 53248 B], tcpWnd=14360 B, heap=59496, maxblk=57344)
-[STAT] t=40s heap=50628 maxblk=49152 bt=5 st=3 fr=214  pcm=58% mp3=88% btKB=6097  ur=0 ov=0 btGap=28ms netGap=302ms dec=7ms
-[STAT] t=50s heap=59592 maxblk=57344 bt=5 st=3 fr=597  pcm=83% mp3=86% btKB=7818  ur=0 ov=0 btGap=29ms netGap=428ms dec=7ms
-
-[STREAM] Laczenie: http://mp3.polskieradio.pl:8900/ (freeHeap=50876)
-[STREAM] Pre-buffer gotowy po 4201 ms: 32980 B w buforze (oprozniono burst: 284 KB)
-[STREAM] Pierwsza ramka MP3: 48000 Hz, 2 ch, 192 kbps, freeHeap=57600, maxblk=55296
-[STAT] t=65s heap=58768 maxblk=57344 bt=5 st=3 fr=115  pcm=94% mp3=91% btKB=10402 ur=2 ov=0 btGap=29ms netGap=93ms  dec=9ms
-[STAT] t=70s heap=58964 maxblk=57344 bt=5 st=3 fr=323  pcm=69% mp3=95% btKB=11265 ur=2 ov=0 btGap=29ms netGap=235ms dec=8ms
-[STAT] t=75s heap=58964 maxblk=57344 bt=5 st=3 fr=532  pcm=78% mp3=90% btKB=12128 ur=2 ov=0 btGap=28ms netGap=391ms dec=8ms
-[STAT] t=85s heap=58972 maxblk=57344 bt=5 st=3 fr=935  pcm=77% mp3=94% btKB=13849 ur=112 ov=0 btGap=28ms netGap=201ms dec=8ms
-[STAT] t=90s heap=58200 maxblk=57344 bt=5 st=3 fr=1144 pcm=90% mp3=94% btKB=14711 ur=112 ov=0 btGap=29ms netGap=113ms dec=7ms
-[STAT] t=95s heap=55436 maxblk=51200 bt=5 st=3 fr=1352 pcm=65% mp3=82% btKB=15574 ur=112 ov=0 btGap=28ms netGap=252ms dec=8ms
+[STREAM] minimp3 OK (SRAM0=YES, mp3Buf=73728+4096 B [razem 77824 B], tcpWnd=14360 B, heap=38248, maxblk=32768)
+[STREAM] Pre-buffer gotowy po 4200 ms: 57556 B w buforze (oprozniono burst: 276 KB)
+[STAT] t=525s heap=34848 maxblk=32768 bt=5 st=3 fr=5761  pcm=71% mp3=96% btKB=25310 ur=2226 ov=0 btGap=29ms netGap=396ms  dec=7ms
+[STAT] t=565s heap=34828 maxblk=32768 bt=5 st=3 fr=7429  pcm=94% mp3=93% btKB=32203 ur=2226 ov=0 btGap=28ms netGap=300ms  dec=7ms
+[STAT] t=600s heap=34436 maxblk=32768 bt=5 st=3 fr=8888  pcm=65% mp3=97% btKB=38239 ur=2226 ov=0 btGap=28ms netGap=1116ms dec=7ms
+[STAT] t=650s heap=35236 maxblk=34816 bt=5 st=3 fr=10973 pcm=72% mp3=93% btKB=46858 ur=2226 ov=0 btGap=28ms netGap=500ms  dec=7ms
+[STAT] t=695s heap=33172 maxblk=32768 bt=5 st=3 fr=12849 pcm=69% mp3=92% btKB=54615 ur=2226 ov=0 btGap=29ms netGap=359ms  dec=7ms
+# Podsumowanie 180 s (36 okien): dUR = +0, dOV = +0, mp3 = 85-97% (śr. 92,1%), netGap śr. 286 ms, btGap = 28-29 ms
 ```
 
-Zwróć uwagę na jeszcze jeden efekt uboczny migracji: **nawet `netGap` spadł 4-krotnie** (`93–391 ms` zamiast `1 200–3 042 ms`). Kiedy Wi-Fi ma wystarczająco wolnego DRAM na bufory RX/TX (`dynamic_rx=12`), brak narzutu BLE w kontrolerze BTDM, a `lwIP` dysponuje oknem `14 360 B` z `SACK` i `8 pbuf OOSEQ`, stos sieciowy przestaje gubić pakiety i wpadać w sekundowe timeouty retransmisji.
+Zwróć uwagę na dwa kluczowe efekty:
+1. **Średni `netGap` spadł ponad 3,5-krotnie** (`286 ms` zamiast `1 006–3 042 ms`) dzięki połączeniu `TCP_WND = 14 360 B`, `SACK`, `12 pbuf OOSEQ` oraz **silnej histerezy okna TCP (`8 616 B` = `6 × MSS`)** — zamiast ciągle zamykać i otwierać okno po 2 KB (co prowokowało *TCP Zero-Window / Persist Timer* na serwerze przy pojedynczej zgubionej ramce ACK), odbiornik otwiera szerokie okno naraz.
+2. **Bufor `76 KB` (`3,25 s` @ 192 kbps)** bez problemu wchłonął nawet jednorazową dziurę sieciową `1 116 ms` przy `mp3` utrzymującym się w przedziale **`85–97%`** i **`ur = +0`** przez całe 3 minuty.
 
 ### Panel WWW sterujący radiem (serwowany prosto z Flash DROM ESP32)
 

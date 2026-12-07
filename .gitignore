@@ -1,5 +1,7 @@
 .pio/
 build/
+AGENTS.md
+.agents/
 sdkconfig
 sdkconfig.*
 !sdkconfig.defaults

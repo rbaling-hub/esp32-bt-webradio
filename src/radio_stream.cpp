@@ -49,7 +49,7 @@ static char gHttpOutReq[352];
 static int gHttpOutReqLen = 0;
 
 static constexpr size_t MP3_IN_BUF_SIZE = 1536;
-static constexpr size_t MP3_PREBUF_BYTES = 20480;   // ~1.28 s @ 128 kbps / ~0.85 s @ 192 kbps pre-buffer przed startem
+static constexpr size_t MP3_PREBUF_BYTES = 28672;   // ~1.8 s @ 128 kbps / ~1.2 s @ 192 kbps pre-buffer przed startem
 static constexpr uint16_t STREAM_TCP_WND = 14360;   // Natywne 10 x 1436 MSS (zgodne z CONFIG_LWIP_TCP_WND_DEFAULT=14360!)
 static constexpr size_t MP3_IRAM_FLOATS = (15 * 2 * 32) + (2 * 9 * 32);
 static constexpr size_t MP3_GRBUF_FLOATS = (2 * 576);
@@ -117,12 +117,13 @@ bool RadioStream::allocDecoder() {
     gIramFloatsDynamic = (gIramFloats != nullptr);
   }
 
-  // Dobierz rozmiar gMp3Ring w DRAM tak, aby zawsze zostawić >= 40 KB wolnego DRAM dla Wi-Fi/lwIP/BT!
+  // Dobierz rozmiar gMp3Ring w DRAM tak, aby zawsze zostawić >= 32 KB wolnego DRAM dla Wi-Fi/lwIP/BT,
+  // wykorzystując wolną pamięć czystego ESP-IDF na ~72 KB DRAM + 4 KB IRAM = 76 KB bufora MP3 (~3.25 s @ 192 kbps)!
   size_t availDram = idfFreeDram();
-  size_t wantRing = 32768;
-  if (availDram > 52000) {
-    size_t maxSafe = availDram - 48000;
-    if (maxSafe > 49152) maxSafe = 49152;
+  size_t wantRing = 49152;
+  if (availDram > 57344) {
+    size_t maxSafe = availDram - 40960;
+    if (maxSafe > 73728) maxSafe = 73728;
     maxSafe &= ~(size_t)4095U;
     if (maxSafe >= 16384) wantRing = maxSafe;
   } else {
@@ -336,14 +337,15 @@ void RadioStream::updateTcpWindowLocked() {
       (safeFree > STREAM_TCP_WND) ? STREAM_TCP_WND : (uint16_t)safeFree;
 
   if (targetWnd > pcb_->rcv_wnd) {
-    // Histereza RFC 813 podczas normalnego grania; podczas opróżniania burstu (!prebufDone_)
-    // zawsze natychmiast otwieraj okno, aby w 1-1.5 s wyczyścić cały pre-roll Shoutcasta!
-    if (prebufDone_ && pcb_->rcv_wnd < 1436 && targetWnd < 2872) {
+    // Silna histereza RFC 813 podczas normalnego grania: gdy okno spadło < 1 MSS,
+    // nie otwieraj go po 2 KB (co prowokuje zero-window i 1.2s Persist Timer serwera przy
+    // zgubionym ACK), tylko poczekaj aż zwolni się >= 8 616 B (6 x MSS) i otwórz szeroko naraz!
+    if (prebufDone_ && pcb_->rcv_wnd < 1436 && targetWnd < 8616) {
       return;
     }
     pcb_->rcv_wnd = targetWnd;
     uint32_t wndInflation = tcp_update_rcv_ann_wnd(pcb_);
-    uint32_t ackThresh = prebufDone_ ? 2872U : 1436U;
+    uint32_t ackThresh = prebufDone_ ? 4308U : 1436U;
     if (wndInflation >= ackThresh ||
         (pcb_->rcv_ann_wnd >= STREAM_TCP_WND && wndInflation >= 1436)) {
       tcp_set_flags(pcb_, TF_ACK_NOW);
@@ -796,10 +798,10 @@ void RadioStream::fillAudioBuffer() {
 
   if (inLen_ + 4 > MP3_IN_BUF_SIZE) {
     uint32_t now = idfMillis();
-    if (!sockClosed_ && !netPausedFull_ && (now - lastDataMs_ >= 280) &&
+    if (!sockClosed_ && !netPausedFull_ && (now - lastDataMs_ >= 200) &&
         (now - lastWndRetryMs_ >= 160)) {
       LOCK_TCPIP_CORE();
-      if (pcb_ && !sockClosed_ && pcb_->rcv_wnd >= 2872) {
+      if (pcb_ && !sockClosed_ && pcb_->rcv_wnd >= 4308) {
         tcp_update_rcv_ann_wnd(pcb_);
         tcp_set_flags(pcb_, TF_ACK_NOW);
         tcp_output(pcb_);
@@ -851,7 +853,7 @@ void RadioStream::fillAudioBuffer() {
   if (freeB < 2048) {
     netPausedFull_ = true;
     lastDataMs_ = idfMillis();
-  } else if (freeB > 3584) {
+  } else if (freeB >= 8616) {
     if (netPausedFull_) {
       netPausedFull_ = false;
       lastDataMs_ = idfMillis();
@@ -859,8 +861,8 @@ void RadioStream::fillAudioBuffer() {
   }
   updateTcpWindowLocked();
   uint32_t nowAck = idfMillis();
-  if (pcb_ && !sockClosed_ && pcb_->rcv_wnd >= 2872 &&
-      (nowAck - lastDataMs_ >= 280) && (nowAck - lastWndRetryMs_ >= 160)) {
+  if (pcb_ && !sockClosed_ && !netPausedFull_ && pcb_->rcv_wnd >= 4308 &&
+      (nowAck - lastDataMs_ >= 200) && (nowAck - lastWndRetryMs_ >= 160)) {
     tcp_update_rcv_ann_wnd(pcb_);
     tcp_set_flags(pcb_, TF_ACK_NOW);
     tcp_output(pcb_);

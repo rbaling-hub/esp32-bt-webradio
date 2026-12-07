@@ -2,8 +2,8 @@
 
 Radio internetowe Bluetooth A2DP + panel WWW w czystym **ESP-IDF 6.1.1** (bez Arduino, bez PSRAM) dla modułu **ESP32-D0WD-V3** (4 MB Flash, 320 KB DRAM):
 * **Transmisja dźwięku:** Bluetooth Classic **A2DP Source** (`BR/EDR only`, wyłączone BLE/SPP/HFP) bezpośrednio do głośnika lub słuchawek Bluetooth (`44,1 kHz` stereo 16-bit, szybki resampler stałoprzecinkowy `Q16` dla strumieni `48 kHz`, programowa regulacja głośności).
-* **Dekoder i bufory zero-bloat:** lekki dekoder MP3 **`minimp3`** ([include/minimp3.h](include/minimp3.h)) ze stanami `6 KB`, buforem kołowym PCM **`12 KB`** i FIFO MP3 **`4 KB`** w czystym 32-bitowym **`SRAM0` IRAM** (`0 B` DRAM) + **`48 KB` bufora MP3 w DRAM** (**łącznie `53 KB` MP3** = `~2,2 s` przy `192 kbps` / `~3,3 s` przy `128 kbps`) przy **`~58 KB` wolnego DRAM** podczas grania.
-* **Natywny stos sieciowy `lwIP`:** klient `tcp_pcb` z natywnym oknem **`TCP_WND = 14 360 B` (`10 × MSS`)**, `SACK` i `8 pbuf OOSEQ`, obsługujący płynnie zarówno polskie stacje `192 kbps` (np. Polskie Radio Jedynka `48 kHz`), jak i stacje z USA (SomaFM).
+* **Dekoder i bufory zero-bloat:** lekki dekoder MP3 **`minimp3`** ([include/minimp3.h](include/minimp3.h)) ze stanami `6 KB`, buforem kołowym PCM **`12 KB`** i FIFO MP3 **`4 KB`** w czystym 32-bitowym **`SRAM0` IRAM** (`0 B` DRAM) + **`72 KB` bufora MP3 w DRAM** (**łącznie `76 KB` MP3** = `~3,25 s` przy `192 kbps` / `~4,9 s` przy `128 kbps`) przy **`~24–35 KB` wolnego DRAM** podczas grania.
+* **Natywny stos sieciowy `lwIP`:** klient `tcp_pcb` z natywnym oknem **`TCP_WND = 14 360 B` (`10 × MSS`)**, silną histerezą RFC 813 (`8 616 B`), `SACK` i `12 pbuf OOSEQ`, obsługujący płynnie zarówno polskie stacje `192 kbps` (np. Polskie Radio Jedynka `48 kHz`), jak i stacje z USA (SomaFM).
 * **Sterowanie przez WWW:** lekki nieblokujący serwer HTTP (`lwIP`, port 80) z polskim interfejsem serwowanym bezpośrednio z Flash DROM — wybór/dodawanie/usuwanie stacji, głośność, wyciszenie, skaner głośników Bluetooth, konfiguracja Wi-Fi (NVS) i podgląd RAM.
 
 > **Artykuł techniczny:** przeczytaj historię optymalizacji i powody przejścia z `arduino-esp32` na czysty ESP-IDF w [docs/ARDUINO_TO_ESPIDF.md](docs/ARDUINO_TO_ESPIDF.md).
@@ -36,7 +36,7 @@ Radio internetowe Bluetooth A2DP + panel WWW w czystym **ESP-IDF 6.1.1** (bez Ar
 * [include/minimp3.h](include/minimp3.h) — dekoder MP3 dostosowany pod ESP32 (stany w 32-bitowym `SRAM0` IRAM)
 * [src/bt_audio.h](src/bt_audio.h) / [src/bt_audio.cpp](src/bt_audio.cpp) — nadajnik Bluetooth Classic A2DP Source, skaner GAP, parowanie SSP/PIN, ton testowy 440 Hz
 * [src/wifi_lean.h](src/wifi_lean.h) / [src/wifi_lean.cpp](src/wifi_lean.cpp) — lekka warstwa ESP-IDF `esp_wifi` / `esp_netif` (STA + fallback AP)
-* [src/radio_stream.h](src/radio_stream.h) / [src/radio_stream.cpp](src/radio_stream.cpp) — natywny klient HTTP/ICY na `lwIP tcp_pcb`, `53 KB` bufora MP3 (DRAM + IRAM), dekoder `minimp3` i resampler `Q16`
+* [src/radio_stream.h](src/radio_stream.h) / [src/radio_stream.cpp](src/radio_stream.cpp) — natywny klient HTTP/ICY na `lwIP tcp_pcb`, `76 KB` bufora MP3 (DRAM + IRAM), histereza okna `8 616 B`, dekoder `minimp3` i resampler `Q16`
 * [src/radio_storage.h](src/radio_storage.h) / [src/radio_storage.cpp](src/radio_storage.cpp) — natywny zapis ustawień Wi-Fi, głośnika BT, głośności i stacji w NVS (`webradio`)
 * [src/web_ui.h](src/web_ui.h) / [src/web_ui.cpp](src/web_ui.cpp) — lekki, nieblokujący serwer HTTP na gniazdach `lwIP` (port 80) i JSON REST API
 * [src/main.cpp](src/main.cpp) — punkt wejścia `app_main()`, zadanie `radio_main` na Core 1, telemetria `[STAT]` co 5 s i sygnalizacja LED
@@ -82,7 +82,7 @@ python -m esptool --chip esp32 --port COM4 --baud 460800 --connect-attempts 30 -
 |---|---|
 | **Układ (Chip)** | `ESP32` z obsługą **Bluetooth Classic** (testowane na `ESP32-D0WD-V3 rev v3.1`, Dual Core `240 MHz`, **bez PSRAM**) |
 | **Flash / Partycje** | `4 MB`, [partitions.csv](partitions.csv) (`3 MB` app0; zajętość **`34,2%`** / `1 076 KB`) |
-| **RAM statyczny / wolny DRAM** | Statyczny **`23,5%`** (`77 KB`); wolny DRAM po starcie **`117 KB`**, podczas grania **`55–59 KB`** |
+| **RAM statyczny / wolny DRAM** | Statyczny **`23,5%`** (`77 KB`); wolny DRAM po starcie **`117–123 KB`**, podczas grania (`76 KB` bufor MP3) **`24–35 KB`** |
 | **Monitor szeregowy** | `115200` baud |
 
 ---
