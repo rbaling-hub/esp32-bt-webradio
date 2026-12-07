@@ -27,6 +27,7 @@ Radio internetowe Bluetooth A2DP + panel WWW w czystym **ESP-IDF 6.1.1** (bez Ar
 * [src/web_ui.h](src/web_ui.h) / [src/web_ui.cpp](src/web_ui.cpp) — lekki, nieblokujący serwer HTTP na gniazdach `lwIP` (port 80) i JSON REST API
 * [src/main.cpp](src/main.cpp) — punkt wejścia `app_main()`, zadanie `radio_main` na Core 1, telemetria `[STAT]` co 5 s i sygnalizacja LED
 * [docs/ARDUINO_TO_ESPIDF.md](docs/ARDUINO_TO_ESPIDF.md) — artykuł techniczny: dlaczego przeszliśmy z `arduino-esp32` na czysty ESP-IDF
+* [docs/images/esp32-module.jpg](docs/images/esp32-module.jpg) — zdjęcie docelowego modułu ESP32 DevKit (`ESP32-D0WD-V3`, `CP2102`, bez PSRAM)
 
 ---
 
@@ -55,6 +56,12 @@ python -m esptool --chip esp32 --port COM4 --baud 460800 --connect-attempts 30 -
 ---
 
 ## Wymagania sprzętowe i zasoby
+
+<p align="center">
+  <img src="docs/images/esp32-module.jpg" width="320" alt="Moduł ESP32-D0WD-V3 DevKit (CP2102, brak PSRAM)">
+  <br>
+  <em>Docelowy moduł ESP32 DevKit (ESP32-D0WD-V3 rev v3.1, CP2102, 4 MB Flash, brak PSRAM)</em>
+</p>
 
 | Parametr | Wartość |
 |---|---|

@@ -33,6 +33,12 @@ Radio internetowe przesyłające dźwięk po **Bluetooth Classic A2DP** z jedneg
 
 > **Ważna uwaga sprzętowa:** nowsze układy **ESP32-S3 / C3 / C6** obsługują wyłącznie **BLE** i **nie wspierają Bluetooth Classic A2DP**. Jeśli chcesz nadawać dźwięk do zwykłego głośnika Bluetooth, zostaje oryginalny **ESP32** (D0WD / WROOM / WROVER).
 
+<p align="center">
+  <img src="images/esp32-module.jpg" width="320" alt="Moduł ESP32-D0WD-V3 DevKit użyty w testach">
+  <br>
+  <em>Testowana płytka: ESP32-D0WD-V3 (rev v3.1, 4 MB Flash, bez PSRAM, mostek USB-UART CP2102)</em>
+</p>
+
 ---
 
 ## 2. Nasze zmagania z `arduino-esp32` — co udało się wycisnąć
