@@ -173,6 +173,22 @@ flowchart LR
 
 Zwróć uwagę na jeszcze jeden efekt uboczny migracji: **nawet `netGap` spadł 4-krotnie** (`93–391 ms` zamiast `1 200–3 042 ms`). Kiedy Wi-Fi ma wystarczająco wolnego DRAM na bufory RX/TX (`dynamic_rx=12`), brak narzutu BLE w kontrolerze BTDM, a `lwIP` dysponuje oknem `14 360 B` z `SACK` i `8 pbuf OOSEQ`, stos sieciowy przestaje gubić pakiety i wpadać w sekundowe timeouty retransmisji.
 
+### Panel WWW sterujący radiem (serwowany prosto z Flash DROM ESP32)
+
+Cały panel sterowania (`~12,3 KB` HTML/CSS/JS bez zewnętrznych zależności) jest serwowany bezpośrednio z pamięci Flash przez lekki serwer HTTP na surowych gniazdach `lwIP` (port 80) i działa płynnie równolegle z odtwarzaniem strumienia `192 kbps` (zapytania `/api/status` co 5 s składane są w 1 pakiecie bez obciążania dekodera):
+
+<p align="center">
+  <img src="images/webui-player.png" width="680" alt="Panel WWW esp32-bt-webradio — odtwarzacz i skaner Bluetooth A2DP">
+  <br>
+  <em>Widok odtwarzacza (aktywny strumień 48 kHz / 192 kbps, 94% bufora MP3) oraz panel parowania głośnika Bluetooth A2DP</em>
+</p>
+
+<p align="center">
+  <img src="images/webui-stations.png" width="680" alt="Panel WWW esp32-bt-webradio — lista stacji radiowych i diagnostyka RAM">
+  <br>
+  <em>Zarządzanie listą stacji zapisywanych w NVS, konfiguracja Wi-Fi oraz podgląd wolnej pamięci DRAM (58 KB podczas grania)</em>
+</p>
+
 ---
 
 ## 6. Najważniejsze lekcje (czego NIE powtarzać)

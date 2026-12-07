@@ -8,6 +8,20 @@ Radio internetowe Bluetooth A2DP + panel WWW w czystym **ESP-IDF 6.1.1** (bez Ar
 
 > **Artykuł techniczny:** przeczytaj historię optymalizacji i powody przejścia z `arduino-esp32` na czysty ESP-IDF w [docs/ARDUINO_TO_ESPIDF.md](docs/ARDUINO_TO_ESPIDF.md).
 
+## Panel sterowania WWW
+
+<p align="center">
+  <img src="docs/images/webui-player.png" width="680" alt="Panel WWW esp32-bt-webradio — odtwarzacz i Bluetooth A2DP">
+  <br>
+  <em>Odtwarzacz, pasek bufora MP3, regulacja głośności oraz skaner głośników Bluetooth (A2DP)</em>
+</p>
+
+<p align="center">
+  <img src="docs/images/webui-stations.png" width="680" alt="Panel WWW esp32-bt-webradio — stacje radiowe i diagnostyka">
+  <br>
+  <em>Lista stacji radiowych (NVS), konfiguracja Wi-Fi i diagnostyka wolnego RAM na żywo</em>
+</p>
+
 ---
 
 ## Struktura projektu
@@ -28,6 +42,7 @@ Radio internetowe Bluetooth A2DP + panel WWW w czystym **ESP-IDF 6.1.1** (bez Ar
 * [src/main.cpp](src/main.cpp) — punkt wejścia `app_main()`, zadanie `radio_main` na Core 1, telemetria `[STAT]` co 5 s i sygnalizacja LED
 * [docs/ARDUINO_TO_ESPIDF.md](docs/ARDUINO_TO_ESPIDF.md) — artykuł techniczny: dlaczego przeszliśmy z `arduino-esp32` na czysty ESP-IDF
 * [docs/images/esp32-module.jpg](docs/images/esp32-module.jpg) — zdjęcie docelowego modułu ESP32 DevKit (`ESP32-D0WD-V3`, `CP2102`, bez PSRAM)
+* [docs/images/webui-player.png](docs/images/webui-player.png) / [docs/images/webui-stations.png](docs/images/webui-stations.png) — zrzuty ekranu panelu WWW
 
 ---
 
