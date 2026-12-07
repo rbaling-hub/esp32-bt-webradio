@@ -23,6 +23,7 @@ static RadioStream gStream;
 static RadioWebUI gWeb;
 
 static bool gApMode = false;
+static bool gAutoPlayPending = false;
 static uint32_t gLastLedMs = 0;
 static uint32_t gLastStatMs = 0;
 static bool gLedState = false;
@@ -99,6 +100,9 @@ static void radioSetup() {
     gBt.connectByName(gStorage.getBtName());
   }
 
+  // 5. Po włączeniu zasilania i nawiązaniu połączenia BT uruchom ostatnią stację
+  gAutoPlayPending = !gApMode && !gStorage.getStations().empty();
+
   printf("[SYS] Gotowe! Wolny DRAM: %lu B (maxblk=%lu B)\n",
          (unsigned long)idfFreeDram(), (unsigned long)idfMaxDramBlock());
 }
@@ -110,6 +114,23 @@ static void radioMainTask(void *arg) {
   while (true) {
     gWeb.loop();
     gBt.loop();
+
+    if (gAutoPlayPending) {
+      if (gStream.getState() != StreamState::Stopped) {
+        gAutoPlayPending = false;
+      } else if (gBt.getState() == BtState::Streaming) {
+        gAutoPlayPending = false;
+        const auto &stations = gStorage.getStations();
+        if (!stations.empty()) {
+          int idx = gStorage.getStationIndex();
+          if (idx < 0 || idx >= (int)stations.size()) idx = 0;
+          printf("[SYS] Auto-play po polaczeniu BT: [%d] %s (%s)\n", idx,
+                 stations[idx].name.c_str(), stations[idx].url.c_str());
+          gStream.play(stations[idx].url, stations[idx].name);
+        }
+      }
+    }
+
     if (!gApMode) {
       gStream.loop();
     }

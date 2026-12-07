@@ -65,7 +65,7 @@ python -m esptool --chip esp32 --port COM4 --baud 460800 --connect-attempts 30 -
 ## Konfiguracja i obsługa
 
 1. **Wi-Fi:** przy braku zapisanej sieci ESP32 uruchamia punkt dostępowy **`ESP32-Radio`** (hasło: **`radio1234`**) z panelem na **`http://192.168.4.1`**. Po zapisaniu sieci domowej panel jest dostępny pod adresem IP wypisanym w monitorze szeregowym (np. `http://192.168.1.50`).
-2. **Bluetooth:** włącz głośnik w trybie parowania → kliknij **Skanuj głośniki BT** → kliknij **Połącz**. Głośnik zapisuje się w NVS i po restarcie łączy się automatycznie.
+2. **Bluetooth:** włącz głośnik w trybie parowania → kliknij **Skanuj głośniki BT** → kliknij **Połącz**. Głośnik zapisuje się w NVS — po każdym włączeniu zasilania ESP32 łączy się z nim automatycznie i od razu uruchamia ostatnio odtwarzaną stację.
 3. **Dioda LED (`GPIO 2`):** szybkie miganie (`250 ms`) = tryb AP, wolne miganie (`1 s`) = gotowe Wi-Fi STA, ciągłe świecenie = połączony głośnik BT i aktywne odtwarzanie.
 
 ---
